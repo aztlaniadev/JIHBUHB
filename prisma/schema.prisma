@@ -6,8 +6,8 @@ generator client {
 }
 
 datasource db {
-  provider = "postgresql"
-  url      = env("DATABASE_URL")
+  provider = "sqlite"
+  url      = "file:./dev.db"
 }
 
 // 👤 SISTEMA DE USUÁRIOS
@@ -70,12 +70,12 @@ model Account {
   type              String
   provider          String
   providerAccountId String
-  refresh_token     String? @db.Text
-  access_token      String? @db.Text
+  refresh_token     String?
+  access_token      String?
   expires_at        Int?
   token_type        String?
   scope             String?
-  id_token          String? @db.Text
+  id_token          String?
   session_state     String?
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -137,7 +137,7 @@ model Tag {
 model Question {
   id       String @id @default(cuid())
   title    String
-  content  String @db.Text
+  content  String
   slug     String @unique
   
   // Status
@@ -165,7 +165,7 @@ model Question {
 
 model Answer {
   id      String @id @default(cuid())
-  content String @db.Text
+  content String
   
   // Status
   isAccepted Boolean @default(false)
@@ -188,7 +188,7 @@ model Answer {
 
 model Comment {
   id      String @id @default(cuid())
-  content String @db.Text
+  content String
   
   // Relacionamentos
   authorId String
@@ -254,7 +254,7 @@ model Badge {
   category    BadgeCategory
   
   // Critérios
-  criteria    String @db.Text
+  criteria    String
   points      Int @default(0)
   
   // Relacionamentos
@@ -289,8 +289,8 @@ model UserProfile {
   title       String?
   company     String?
   experience  ExperienceLevel?
-  skills      String[] // Array de skills
-  interests   String[] // Array de interesses
+  skills      String // JSON array de skills
+  interests   String // JSON array de interesses
   
   // Configurações
   isPublic    Boolean @default(true)
@@ -310,11 +310,11 @@ model UserProfile {
 
 model SocialPost {
   id      String @id @default(cuid())
-  content String @db.Text
+  content String
   type    PostType @default(TEXT)
   
   // Mídia
-  images  String[] // URLs das imagens
+  images  String // JSON array de URLs das imagens
   
   // Relacionamentos
   authorId String
@@ -353,13 +353,13 @@ model FreelancerProfile {
   
   // Perfil Profissional
   title         String
-  description   String @db.Text
-  hourlyRate    Decimal? @db.Decimal(10, 2)
-  skills        String[] // Array de skills
-  portfolio     String[] // URLs de portfolio
+  description   String
+  hourlyRate    Float?
+  skills        String // JSON array de skills
+  portfolio     String // JSON array de URLs de portfolio
   
   // Estatísticas
-  rating        Decimal? @db.Decimal(3, 2)
+  rating        Float?
   reviewsCount  Int @default(0)
   projectsCount Int @default(0)
   
@@ -380,10 +380,10 @@ model ClientProfile {
   
   // Perfil do Cliente
   company     String?
-  description String? @db.Text
+  description String?
   
   // Estatísticas
-  rating         Decimal? @db.Decimal(3, 2)
+  rating         Float?
   reviewsCount   Int @default(0)
   projectsPosted Int @default(0)
   
@@ -399,10 +399,10 @@ model ClientProfile {
 model Project {
   id          String @id @default(cuid())
   title       String
-  description String @db.Text
-  budget      Decimal? @db.Decimal(10, 2)
+  description String
+  budget      Float?
   timeline    String?
-  skills      String[] // Skills necessárias
+  skills      String // JSON array de skills necessárias
   
   // Status
   status ProjectStatus @default(OPEN)
@@ -421,8 +421,8 @@ model Project {
 
 model Proposal {
   id          String @id @default(cuid())
-  content     String @db.Text
-  budget      Decimal @db.Decimal(10, 2)
+  content     String
+  budget      Float
   timeline    String
   
   // Status
