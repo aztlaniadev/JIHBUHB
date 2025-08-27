@@ -1,0 +1,499 @@
+// 🗄️ Schema do Banco de Dados - Acode Lab
+// Plataforma completa: Fórum Q&A + Rede Social + Marketplace
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = "file:./dev.db"
+}
+
+// 👤 SISTEMA DE USUÁRIOS
+model User {
+  id        String   @id @default(cuid())
+  email     String   @unique
+  username  String   @unique
+  name      String?
+  avatar    String?
+  bio       String?
+  location  String?
+  website   String?
+  github    String?
+  linkedin  String?
+  twitter   String?
+  
+  // Autenticação
+  password  String?
+  emailVerified DateTime?
+  
+  // Gamificação
+  reputation Int @default(0)
+  level      UserLevel @default(BEGINNER)
+  points     Int @default(0)
+  
+  // Timestamps
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  lastActive DateTime @default(now())
+  
+  // Relacionamentos - Fórum
+  questions Question[]
+  answers   Answer[]
+  comments  Comment[]
+  votes     Vote[]
+  badges    UserBadge[]
+  
+  // Relacionamentos - Rede Social
+  profile   UserProfile?
+  posts     SocialPost[]
+  following Connection[] @relation("UserFollowing")
+  followers Connection[] @relation("UserFollowers")
+  
+  // Relacionamentos - Marketplace
+  freelancerProfile FreelancerProfile?
+  clientProfile     ClientProfile?
+  projects         Project[]
+  proposals        Proposal[]
+  
+  // Relacionamentos - Auth
+  accounts Account[]
+  sessions Session[]
+  
+  @@map("users")
+}
+
+model Account {
+  id                String  @id @default(cuid())
+  userId            String
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token     String?
+  access_token      String?
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String?
+  session_state     String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+  @@map("accounts")
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("sessions")
+}
+
+// 📝 SISTEMA DE FÓRUM Q&A
+model Category {
+  id          String @id @default(cuid())
+  name        String @unique
+  slug        String @unique
+  description String?
+  icon        String?
+  color       String?
+  
+  // Estatísticas
+  questionCount Int @default(0)
+  
+  // Relacionamentos
+  questions Question[]
+  
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  
+  @@map("categories")
+}
+
+model Tag {
+  id          String @id @default(cuid())
+  name        String @unique
+  slug        String @unique
+  description String?
+  color       String?
+  
+  // Estatísticas
+  usageCount Int @default(0)
+  
+  // Relacionamentos
+  questions QuestionTag[]
+  
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  
+  @@map("tags")
+}
+
+model Question {
+  id       String @id @default(cuid())
+  title    String
+  content  String
+  slug     String @unique
+  
+  // Status
+  status   QuestionStatus @default(OPEN)
+  views    Int @default(0)
+  
+  // Relacionamentos
+  authorId   String
+  author     User @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  categoryId String
+  category   Category @relation(fields: [categoryId], references: [id])
+  
+  answers      Answer[]
+  comments     Comment[]
+  votes        Vote[]
+  tags         QuestionTag[]
+  acceptedAnswer Answer? @relation("AcceptedAnswer", fields: [acceptedAnswerId], references: [id])
+  acceptedAnswerId String?
+  
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  
+  @@map("questions")
+}
+
+model Answer {
+  id      String @id @default(cuid())
+  content String
+  
+  // Status
+  isAccepted Boolean @default(false)
+  
+  // Relacionamentos
+  authorId   String
+  author     User @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  questionId String
+  question   Question @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  
+  comments Comment[]
+  votes    Vote[]
+  acceptedFor Question[] @relation("AcceptedAnswer")
+  
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  
+  @@map("answers")
+}
+
+model Comment {
+  id      String @id @default(cuid())
+  content String
+  
+  // Relacionamentos
+  authorId String
+  author   User @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  
+  // Polimórfico - pode ser em Question ou Answer
+  questionId String?
+  question   Question? @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  answerId   String?
+  answer     Answer? @relation(fields: [answerId], references: [id], onDelete: Cascade)
+  
+  votes Vote[]
+  
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  
+  @@map("comments")
+}
+
+model Vote {
+  id   String @id @default(cuid())
+  type VoteType
+  
+  // Relacionamentos
+  userId String
+  user   User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  // Polimórfico - pode ser em Question, Answer ou Comment
+  questionId String?
+  question   Question? @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  answerId   String?
+  answer     Answer? @relation(fields: [answerId], references: [id], onDelete: Cascade)
+  commentId  String?
+  comment    Comment? @relation(fields: [commentId], references: [id], onDelete: Cascade)
+  
+  createdAt DateTime @default(now())
+  
+  // Um usuário só pode votar uma vez em cada item
+  @@unique([userId, questionId])
+  @@unique([userId, answerId])
+  @@unique([userId, commentId])
+  @@map("votes")
+}
+
+model QuestionTag {
+  questionId String
+  tagId      String
+  
+  question Question @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  tag      Tag @relation(fields: [tagId], references: [id], onDelete: Cascade)
+  
+  @@id([questionId, tagId])
+  @@map("question_tags")
+}
+
+// 🏆 SISTEMA DE BADGES E GAMIFICAÇÃO
+model Badge {
+  id          String @id @default(cuid())
+  name        String @unique
+  description String
+  icon        String
+  color       String
+  category    BadgeCategory
+  
+  // Critérios
+  criteria    String
+  points      Int @default(0)
+  
+  // Relacionamentos
+  users UserBadge[]
+  
+  createdAt DateTime @default(now())
+  
+  @@map("badges")
+}
+
+model UserBadge {
+  id      String @id @default(cuid())
+  userId  String
+  badgeId String
+  
+  user  User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  badge Badge @relation(fields: [badgeId], references: [id], onDelete: Cascade)
+  
+  earnedAt DateTime @default(now())
+  
+  @@unique([userId, badgeId])
+  @@map("user_badges")
+}
+
+// 👥 SISTEMA DE REDE SOCIAL
+model UserProfile {
+  id     String @id @default(cuid())
+  userId String @unique
+  user   User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  // Perfil Profissional
+  title       String?
+  company     String?
+  experience  ExperienceLevel?
+  skills      String // JSON array de skills
+  interests   String // JSON array de interesses
+  
+  // Configurações
+  isPublic    Boolean @default(true)
+  showEmail   Boolean @default(false)
+  showStats   Boolean @default(true)
+  
+  // Estatísticas
+  postsCount      Int @default(0)
+  followersCount  Int @default(0)
+  followingCount  Int @default(0)
+  
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  
+  @@map("user_profiles")
+}
+
+model SocialPost {
+  id      String @id @default(cuid())
+  content String
+  type    PostType @default(TEXT)
+  
+  // Mídia
+  images  String // JSON array de URLs das imagens
+  
+  // Relacionamentos
+  authorId String
+  author   User @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  
+  // Estatísticas
+  likesCount    Int @default(0)
+  commentsCount Int @default(0)
+  sharesCount   Int @default(0)
+  
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  
+  @@map("social_posts")
+}
+
+model Connection {
+  id          String @id @default(cuid())
+  followerId  String
+  followingId String
+  
+  follower  User @relation("UserFollowing", fields: [followerId], references: [id], onDelete: Cascade)
+  following User @relation("UserFollowers", fields: [followingId], references: [id], onDelete: Cascade)
+  
+  createdAt DateTime @default(now())
+  
+  @@unique([followerId, followingId])
+  @@map("connections")
+}
+
+// 💼 SISTEMA DE MARKETPLACE FREELANCER
+model FreelancerProfile {
+  id     String @id @default(cuid())
+  userId String @unique
+  user   User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  // Perfil Profissional
+  title         String
+  description   String
+  hourlyRate    Float?
+  skills        String // JSON array de skills
+  portfolio     String // JSON array de URLs de portfolio
+  
+  // Estatísticas
+  rating        Float?
+  reviewsCount  Int @default(0)
+  projectsCount Int @default(0)
+  
+  // Status
+  isAvailable Boolean @default(true)
+  isVerified  Boolean @default(false)
+  
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  
+  @@map("freelancer_profiles")
+}
+
+model ClientProfile {
+  id     String @id @default(cuid())
+  userId String @unique
+  user   User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  // Perfil do Cliente
+  company     String?
+  description String?
+  
+  // Estatísticas
+  rating         Float?
+  reviewsCount   Int @default(0)
+  projectsPosted Int @default(0)
+  
+  // Status
+  isVerified Boolean @default(false)
+  
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  
+  @@map("client_profiles")
+}
+
+model Project {
+  id          String @id @default(cuid())
+  title       String
+  description String
+  budget      Float?
+  timeline    String?
+  skills      String // JSON array de skills necessárias
+  
+  // Status
+  status ProjectStatus @default(OPEN)
+  
+  // Relacionamentos
+  clientId String
+  client   User @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  
+  proposals Proposal[]
+  
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  
+  @@map("projects")
+}
+
+model Proposal {
+  id          String @id @default(cuid())
+  content     String
+  budget      Float
+  timeline    String
+  
+  // Status
+  status ProposalStatus @default(PENDING)
+  
+  // Relacionamentos
+  freelancerId String
+  freelancer   User @relation(fields: [freelancerId], references: [id], onDelete: Cascade)
+  projectId    String
+  project      Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  
+  @@unique([freelancerId, projectId])
+  @@map("proposals")
+}
+
+// 📊 ENUMS
+enum UserLevel {
+  BEGINNER
+  INTERMEDIATE
+  ADVANCED
+  EXPERT
+  MASTER
+}
+
+enum QuestionStatus {
+  OPEN
+  CLOSED
+  RESOLVED
+  DUPLICATE
+}
+
+enum VoteType {
+  UP
+  DOWN
+}
+
+enum BadgeCategory {
+  PARTICIPATION
+  QUALITY
+  MODERATION
+  SPECIAL
+}
+
+enum ExperienceLevel {
+  JUNIOR
+  MID_LEVEL
+  SENIOR
+  LEAD
+  PRINCIPAL
+}
+
+enum PostType {
+  TEXT
+  IMAGE
+  LINK
+  CODE
+}
+
+enum ProjectStatus {
+  OPEN
+  IN_PROGRESS
+  COMPLETED
+  CANCELLED
+}
+
+enum ProposalStatus {
+  PENDING
+  ACCEPTED
+  REJECTED
+  WITHDRAWN
+}
